@@ -559,6 +559,9 @@ This board is NOT installed inside the AC. It stays on the bench.
 
 ### Phase 11 — AC unit inspection (power OFF)
 
+Use the [powered-off inspection checklist](inspection-phases-11-12.md) for
+safe access, evidence and restoration in phases 11 and 12.
+
 **Goal**: open the AC indoor unit and identify the IR receiver and power rails, WITHOUT
 connecting any instruments yet.
 
@@ -567,8 +570,8 @@ ground clip) to the AC PCB at this stage. This phase is visual inspection only.
 
 **Actions**:
 
-1. **Cut power to the AC unit** at the breaker
-2. Open the indoor unit cover
+1. Secure all supplies and follow the safe-access checks in the checklist
+2. Open the indoor unit cover only after those checks pass
 3. **Photograph everything** before touching anything
 4. Locate the internal IR receiver (small black 3-pin component)
 5. Note the component marking (e.g., TSOP38438, TSOP4838, VS1838B, etc.)
@@ -584,7 +587,7 @@ ground clip) to the AC PCB at this stage. This phase is visual inspection only.
 |------|------|-------------|
 | TSOP component identified + reference noted | Continue | Look harder — may be hidden behind a panel |
 | 3 pins identified from datasheet | Continue | Unknown component — photograph and research |
-| Power rail markings found | Continue | No markings — will need probing in Phase 12 |
+| Power rails identified from markings or documentation | Continue | Record the gap and stop the gate |
 | Isolation boundary identified or reasoned about | Continue | See Phase 12 safety gate |
 
 ---
@@ -605,9 +608,9 @@ integrity. Do not perform live measurements between logic and mains as part of t
 
 **Step 1 — Inspection (AC unit powered OFF and breaker locked OFF)**:
 
-Wait at least the discharge time specified by the service manual. In the absence of a
-service manual, waiting 5 minutes is a precaution, not proof that every capacitor is
-discharged. Do not touch or probe the primary-side power supply section.
+Follow the safe-access checks in the checklist, including the specified
+discharge time and verification of stored energy. Do not touch or probe the
+primary-side power supply section.
 
 1. Photograph the AC unit's main PCB power supply section
 2. Identify the power supply topology:
