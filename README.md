@@ -85,6 +85,30 @@ or frame-generation code. It does not compile ESPHome or contact live devices:
 python3 tests/verify_protocol.py
 ```
 
+### IR capture alerts
+
+The [capture package](homeassistant/technibel_ir_capture.yaml) archives raw
+timings in Logbook under `Technibel IR raw capture`. Search by the sniffer
+timestamp in the `technibel_ir_capture_burst` event. Duplicates remain in the
+archive.
+
+Set the package's notification target to the notify entity for the ntfy topic
+in Home Assistant. The example uses `notify.technibel_ir_capture`.
+The alert shows the local reception time, symbol count, and capture class.
+It also prompts you to record the remote display.
+
+Alerts cover captures with 33 or more symbols. The package labels counts below
+99 as short and counts of 99 or more as long. It compares pulse signs and width
+bands. Six seconds without a matching capture end that burst. To roll back the
+alerts, disable the `Technibel IR — notify on a new capture burst` automation.
+The raw archive and sniffer can continue to run.
+
+Replay recorded captures offline with PyYAML and Jinja2 installed:
+
+```bash
+python3 -m unittest discover -s tests -p test_ir_capture.py -v
+```
+
 ### Protocol overview
 
 The Technibel SCDF32C5I uses a proprietary 48-bit IR protocol at 38kHz.

@@ -1,10 +1,10 @@
-# Persist every complete sniffer capture as one JSON line.
+# Archive every sniffer capture in the Home Assistant Logbook.
 # The short summary remains available through the ESPHome entity history.
 
 automation:
   - id: technibel_ir_capture_archive
     alias: "Technibel IR — archiver les timings bruts"
-    description: "Append every native sniffer capture to a JSONL archive."
+    description: "Store every native sniffer capture as JSON in the Logbook."
     triggers:
       - trigger: event
         event_type: esphome.technibel_ir_capture
@@ -20,3 +20,87 @@ automation:
             } | to_json }}
     mode: queued
     max: 100
+
+  - id: technibel_ir_capture_notify
+    alias: "Technibel IR — notify on a new capture burst"
+    triggers:
+      - trigger: state
+        entity_id: sensor.technibel_ir_capture_burst
+        to:
+    conditions:
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and trigger.to_state is not none
+             and trigger.to_state.state not in ['unknown', 'unavailable'] }}
+    actions:
+      - event: technibel_ir_capture_burst
+        event_data:
+          captured_at: "{{ trigger.to_state.attributes.capture.captured_at }}"
+          received_at: "{{ trigger.to_state.attributes.capture.received_at }}"
+          symbol_count: "{{ trigger.to_state.attributes.capture.symbol_count }}"
+          capture_class: "{{ trigger.to_state.attributes.capture.capture_class }}"
+          deduplication_key: "{{ trigger.to_state.attributes.capture.deduplication_key }}"
+      - action: notify.send_message
+        target:
+          entity_id: notify.technibel_ir_capture
+        data:
+          title: Technibel IR capture
+          message: >-
+            {% set capture = trigger.to_state.attributes.capture %}
+            {{ capture.received_at }} | {{ capture.symbol_count }} symbols
+            ({{ capture.capture_class }}).
+            Record the remote display: ambient temperature, setpoint, mode, fan,
+            clock, and timer or schedule.
+    mode: queued
+    max: 100
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: esphome.technibel_ir_capture
+    variables:
+      symbol_count: "{{ trigger.event.data.symbol_count | default(0) | int(0) }}"
+      timings: "{{ (trigger.event.data.raw | default('')).split(',') | map('int', 0) | list }}"
+      received_at: "{{ as_timestamp(trigger.event.time_fired) }}"
+      burst_gap_seconds: 6
+      # Compare pulse signs and width bands, so receiver jitter does not change the key.
+      capture_key: >-
+        {%- set pattern = namespace(pulses=[]) -%}
+        {%- for pulse in timings -%}
+          {%- set width = pulse | abs -%}
+          {%- set band = (width >= 650) + (width >= 1550) + (width >= 2700) + (width >= 3500) -%}
+          {%- set pattern.pulses = pattern.pulses + [('+' if pulse > 0 else '-') ~ band] -%}
+        {%- endfor -%}
+        {{ pattern.pulses | join | sha256 }}
+    conditions:
+      - condition: template
+        value_template: "{{ symbol_count >= 33 and timings | count == symbol_count and 0 not in timings }}"
+    sensor:
+      - name: Technibel IR capture burst
+        unique_id: technibel_ir_capture_burst
+        default_entity_id: sensor.technibel_ir_capture_burst
+        # A burst ends after six silent seconds for this key, even if other keys arrive.
+        state: >-
+          {%- set recent = this.attributes.recent | default({}) -%}
+          {%- if capture_key in recent and 0 <= received_at - recent[capture_key] < burst_gap_seconds -%}
+            {{ this.state }}
+          {%- else -%}
+            {{ trigger.event.time_fired.isoformat() }}
+          {%- endif -%}
+        attributes:
+          recent: >-
+            {%- set kept = namespace(entries=[]) -%}
+            {%- for key, last_seen in (this.attributes.recent | default({})).items() -%}
+              {%- if 0 <= received_at - last_seen < burst_gap_seconds and key != capture_key -%}
+                {%- set kept.entries = kept.entries + [(key, last_seen)] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{- dict(kept.entries + [(capture_key, received_at)]) -}}
+          capture: >-
+            {{ {
+              "captured_at": trigger.event.data.captured_at,
+              "received_at": as_local(trigger.event.time_fired).strftime("%Y-%m-%d %H:%M:%S %Z"),
+              "symbol_count": symbol_count,
+              "capture_class": "short" if symbol_count < 99 else "long",
+              "deduplication_key": capture_key
+            } }}
